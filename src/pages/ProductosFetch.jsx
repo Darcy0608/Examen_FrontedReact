@@ -1,19 +1,35 @@
-// ============================================================
 // ProductosFetch.jsx — CONSUMO DE API CON FETCH
 // Ruta: /catalogo (index de SectionCatalogo)
-// API libre: FakeStoreAPI  -> https://fakestoreapi.com/products
+// API libre: DummyJSON (categoría groceries)
+//   -> https://dummyjson.com/products/category/groceries
+//   Responde: { products: [ ... ], total, skip, limit }
 //
 // Hooks usados:
 //  - useState  : guardar productos, estado de carga, error y búsqueda.
 //  - useEffect : pedir los datos UNA sola vez al montar el componente.
 //  - useCarritoStore (Zustand): agregar productos al carrito global.
-// ============================================================
 import { useState, useEffect } from 'react';
 
 import { useCarritoStore } from '../store/useCarritoStore.js';
 import { formatearPrecio } from '../utils/formato.js';
 
-const URL_FAKESTORE = 'https://fakestoreapi.com/products';
+const URL_GROCERIES = 'https://dummyjson.com/products/category/groceries?limit=50';
+
+// Nombres (como vienen de la API, en inglés) que consideramos frutas y verduras.
+// Si alguno no aparece, haz console.log(datos.products.map((p) => p.title))
+// y ajusta esta lista con los nombres reales.
+const FRUTAS_Y_VERDURAS = [
+  'Apple',
+  'Kiwi',
+  'Lemon',
+  'Mulberry',
+  'Strawberry',
+  'Cucumber',
+  'Green Bell Pepper',
+  'Green Chili Pepper',
+  'Potatoes',
+  'Red Onions',
+];
 
 function ProductosFetch() {
   // ---------- ESTADOS LOCALES ----------
@@ -37,7 +53,7 @@ function ProductosFetch() {
         setCargando(true);
 
         // 1. Hacemos la petición
-        const respuesta = await fetch(URL_FAKESTORE, {
+        const respuesta = await fetch(URL_GROCERIES, {
           signal: controlador.signal,
         });
 
@@ -50,15 +66,19 @@ function ProductosFetch() {
         const datos = await respuesta.json();
 
         // 4. NORMALIZAMOS: dejamos los datos con nuestros propios
-        //    nombres en español. El prefijo "fs-" evita que el id
-        //    choque con los productos de DummyJSON en el carrito.
-        const normalizados = datos.map((p) => ({
-          id: `fs-${p.id}`,
-          titulo: p.title,
-          precio: p.price,
-          imagen: p.image,
-          categoria: p.category,
-        }));
+        //    nombres en español. El prefijo "fr-" evita que el id
+        //    choque con los abarrotes de Axios en el carrito.
+        //    - datos.products: aquí está la lista (no es "datos" directo).
+        //    - filter: nos quedamos solo con frutas y verduras.
+        const normalizados = datos.products
+          .filter((p) => FRUTAS_Y_VERDURAS.includes(p.title))
+          .map((p) => ({
+            id: `fr-${p.id}`,
+            titulo: p.title,
+            precio: p.price,
+            imagen: p.thumbnail,
+            categoria: 'Frutas y verduras',
+          }));
 
         setProductos(normalizados);
         setError(null);
@@ -90,7 +110,7 @@ function ProductosFetch() {
     return (
       <div className="estado estado--cargando">
         <span className="spinner" aria-hidden="true"></span>
-        Cargando productos con fetch...
+        Cargando frutas y verduras con fetch...
       </div>
     );
   }
@@ -103,14 +123,14 @@ function ProductosFetch() {
     <div>
       <div className="catalogo__barra">
         <h2 className="catalogo__titulo">
-          FakeStoreAPI <span className="etiqueta">fetch</span>
+          🍎 Frutas y verduras <span className="etiqueta">fetch</span>
         </h2>
 
         {/* Input CONTROLADO: su valor vive en el estado "busqueda" */}
         <input
           type="search"
           className="buscador"
-          placeholder="Buscar producto..."
+          placeholder="Buscar fruta o verdura..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />

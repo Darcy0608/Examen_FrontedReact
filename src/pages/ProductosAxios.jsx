@@ -1,8 +1,3 @@
-// Diferencias de Axios frente a fetch:
-//  - Convierte la respuesta a JSON automáticamente (res.data).
-//  - Lanza error solo con códigos 4xx/5xx (no hay que revisar .ok).
-//  - Permite una instancia con baseURL (ver services/apiDummy.js).
-
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 
@@ -10,28 +5,21 @@ import { apiDummy } from '../services/apiDummy.js';
 import { useCarritoStore } from '../store/useCarritoStore.js';
 import { formatearPrecio } from '../utils/formato.js';
 
-// Algunas categorías que existen en DummyJSON
-const CATEGORIAS = [
-  { valor: 'todas', texto: 'Todas' },
-  { valor: 'groceries', texto: 'Mercado' },
-  { valor: 'beauty', texto: 'Belleza' },
-  { valor: 'smartphones', texto: 'Celulares' },
-  { valor: 'laptops', texto: 'Portátiles' },
-  { valor: 'home-decoration', texto: 'Hogar' },
+// Debe ser la MISMA lista de ProductosFetch (aquí la usamos al revés)
+const FRUTAS_Y_VERDURAS = [
+  'Apple', 'Kiwi', 'Lemon', 'Mulberry', 'Strawberry',
+  'Cucumber', 'Green Bell Pepper', 'Green Chili Pepper',
+  'Potatoes', 'Red Onions',
 ];
 
 function ProductosAxios() {
-  // ---------- ESTADOS LOCALES ----------
   const [productos, setProductos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
-  const [categoria, setCategoria] = useState('todas');
+  const [orden, setOrden] = useState('nombre'); 
 
-  // ---------- ESTADO GLOBAL (Zustand) ----------
   const agregarProducto = useCarritoStore((state) => state.agregarProducto);
 
-  // ---------- EFECTO: se ejecuta al montar Y cada vez que
-  //            cambie "categoria" ----------
   useEffect(() => {
     const controlador = new AbortController();
 
@@ -39,30 +27,27 @@ function ProductosAxios() {
       try {
         setCargando(true);
 
-        // Elegimos el endpoint según la categoría seleccionada
-        const endpoint =
-          categoria === 'todas'
-            ? '/products?limit=24'
-            : `/products/category/${categoria}`;
-
-        // Axios: la respuesta ya viene convertida en "data"
-        const respuesta = await apiDummy.get(endpoint, {
+        // Axios: "params" arma la URL ?limit=50 por nosotros
+        const respuesta = await apiDummy.get('/products/category/groceries', {
+          params: { limit: 50 },
           signal: controlador.signal,
         });
 
-        // DummyJSON responde { products: [...], total, skip, limit }
-        const normalizados = respuesta.data.products.map((p) => ({
-          id: `dj-${p.id}`, // prefijo para no chocar con FakeStore
-          titulo: p.title,
-          precio: p.price,
-          imagen: p.thumbnail,
-          categoria: p.category,
-        }));
+        // Axios ya convierte a JSON: los datos están en respuesta.data
+        const normalizados = respuesta.data.products
+          .filter((p) => !FRUTAS_Y_VERDURAS.includes(p.title)) // lo que NO es fruta
+          .map((p) => ({
+            id: `ab-${p.id}`, // prefijo "ab" = abarrotes
+            titulo: p.title,
+            precio: p.price,
+            imagen: p.thumbnail,
+            categoria: 'Abarrotes',
+            stock: p.stock,
+          }));
 
         setProductos(normalizados);
         setError(null);
       } catch (err) {
-        // axios.isCancel detecta peticiones canceladas
         if (!axios.isCancel(err)) {
           setError('No se pudieron cargar los productos. ' + err.message);
         }
@@ -72,44 +57,42 @@ function ProductosAxios() {
     };
 
     cargarProductos();
-
-    // Limpieza: si la categoría cambia rápido, cancelamos la anterior
     return () => controlador.abort();
-  }, [categoria]);
+  }, []);
+
+  const ordenados = [...productos].sort((a, b) => {
+    if (orden === 'menor') return a.precio - b.precio;
+    if (orden === 'mayor') return b.precio - a.precio;
+    return a.titulo.localeCompare(b.titulo);
+  });
 
   return (
     <div>
       <div className="catalogo__barra">
         <h2 className="catalogo__titulo">
-          DummyJSON <span className="etiqueta etiqueta--axios">Axios</span>
+          Abarrotes <span className="etiqueta etiqueta--axios">Axios</span>
         </h2>
-
-        {/* Select CONTROLADO: al cambiar, se dispara el useEffect */}
         <select
           className="buscador"
-          value={categoria}
-          onChange={(e) => setCategoria(e.target.value)}
-          aria-label="Filtrar por categoría"
+          value={orden}
+          onChange={(e) => setOrden(e.target.value)}
+          aria-label="Ordenar productos"
         >
-          {CATEGORIAS.map((c) => (
-            <option key={c.valor} value={c.valor}>
-              {c.texto}
-            </option>
-          ))}
+          <option value="nombre">Nombre (A-Z)</option>
+          <option value="menor">Precio: menor a mayor</option>
+          <option value="mayor">Precio: mayor a menor</option>
         </select>
       </div>
 
-      {/* Render condicional con operadores ternarios */}
       {cargando ? (
         <div className="estado estado--cargando">
-          <span className="spinner" aria-hidden="true"></span>
-          Cargando productos con Axios...
+          <span className="spinner"></span> Cargando abarrotes...
         </div>
       ) : error ? (
         <div className="estado estado--error">⚠️ {error}</div>
       ) : (
         <div className="grilla">
-          {productos.map((producto) => (
+          {ordenados.map((producto) => (
             <article key={producto.id} className="tarjeta">
               <div className="tarjeta__imagen">
                 <img src={producto.imagen} alt={producto.titulo} loading="lazy" />
@@ -117,10 +100,13 @@ function ProductosAxios() {
               <span className="tarjeta__categoria">{producto.categoria}</span>
               <h3 className="tarjeta__titulo">{producto.titulo}</h3>
               <p className="tarjeta__precio">{formatearPrecio(producto.precio)}</p>
+              <p className="tarjeta__stock">Disponibles: {producto.stock}</p>
+
               <button
                 type="button"
                 className="btn btn--primario"
                 onClick={() => agregarProducto(producto)}
+                disabled={producto.stock === 0}
               >
                 Agregar al carrito
               </button>

@@ -25,10 +25,10 @@ function SectionCompras() {
 
       <div className="pestanas">
         <NavLink to="/compras" end className="pestanas__item">
-          Carrito ({distintos})
+          Canasta ({distintos})
         </NavLink>
         <NavLink to="/compras/resumen" className="pestanas__item">
-          Resumen de compra
+          Pedido
         </NavLink>
       </div>
 
