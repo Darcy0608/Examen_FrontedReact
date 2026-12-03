@@ -6,6 +6,9 @@ function Footer() {
       <p>
         © {anio} Examen · Taller Fronted con React · ADSO
       </p>
+      <p>Darcy Liceth Cifuentes Pino</p>
+      <p>3223899</p>
+      
       <p className="footer__apis">
         Datos de prueba:{' '}
         <a href="https://fakestoreapi.com" target="_blank" rel="noreferrer">
